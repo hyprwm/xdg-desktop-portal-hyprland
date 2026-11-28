@@ -13,16 +13,18 @@
 #include <hyprutils/memory/Casts.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <format>
 
 using namespace Hyprtoolkit;
 using namespace Hyprutils::Memory;
 
 static constexpr auto   DOUBLE_CLICK_TIME = std::chrono::milliseconds(400);
 
-static SP<CTextElement> makeHeaderText(const SP<IBackend>& backend, std::string text, eFontAlignment align, CDynamicSize&& size) {
+static SP<CTextElement> makeHeaderText(const SP<IBackend>& backend, eFontAlignment align, CDynamicSize&& size) {
     return CTextBuilder::begin()
-        ->text(std::move(text))
+        ->text("")
         ->fontSize({CFontSize::HT_FONT_SMALL})
         ->color([backend] { return backend->getPalette()->m_colors.text; })
         ->a(0.6F)
@@ -40,11 +42,24 @@ CFileList::CFileList(const SP<IBackend>& backend, const SP<CIconCache>& icons, c
     HEADER->setMargin(4);
     HEADER->addChild(CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {std::round(m_rowHeight * 0.65F), 1.F}})->commence());
 
-    const auto NAME = makeHeaderText(backend, "Name", HT_FONT_ALIGN_LEFT, {CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {1.F, 1.F}});
-    NAME->setGrow(true);
-    HEADER->addChild(NAME);
-    HEADER->addChild(makeHeaderText(backend, "Size", HT_FONT_ALIGN_LEFT, {CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {CListRow::SIZE_COLUMN_WIDTH, 1.F}}));
-    HEADER->addChild(makeHeaderText(backend, "Modified", HT_FONT_ALIGN_LEFT, {CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {CListRow::MODIFIED_COLUMN_WIDTH, 1.F}}));
+    m_headers[SORT_NAME] = makeHeaderText(backend, HT_FONT_ALIGN_LEFT, {CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {1.F, 1.F}});
+    m_headers[SORT_NAME]->setGrow(true);
+    m_headers[SORT_SIZE]     = makeHeaderText(backend, HT_FONT_ALIGN_LEFT, {CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {CListRow::SIZE_COLUMN_WIDTH, 1.F}});
+    m_headers[SORT_MODIFIED] = makeHeaderText(backend, HT_FONT_ALIGN_LEFT, {CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {CListRow::MODIFIED_COLUMN_WIDTH, 1.F}});
+
+    for (size_t i = 0; i < m_headers.size(); ++i) {
+        m_headers[i]->setReceivesMouse(true);
+
+        // sorting replaces the entries, so not from inside the click
+        m_headers[i]->setMouseButton([this, KEY = sc<eSortKey>(i)](Input::eMouseButton button, bool down) {
+            if (down && button == Input::MOUSE_BUTTON_LEFT)
+                m_backend->addIdle([this, KEY] { sortBy(KEY); });
+        });
+
+        HEADER->addChild(m_headers[i]);
+    }
+
+    updateHeaders();
     m_root->addChild(HEADER);
 
     m_viewport = CNullBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_ABSOLUTE, {1.F, 10.F}})->commence();
@@ -123,6 +138,31 @@ std::vector<size_t> CFileList::selection() const {
 
 std::optional<size_t> CFileList::cursor() const {
     return m_cursor;
+}
+
+const SSortOrder& CFileList::sortOrder() const {
+    return m_sort;
+}
+
+void CFileList::sortBy(eSortKey key) {
+    // the same column flips, a new one starts with the biggest or newest first
+    if (m_sort.key == key)
+        m_sort.descending = !m_sort.descending;
+    else
+        m_sort = {.key = key, .descending = key != SORT_NAME};
+
+    updateHeaders();
+    m_events.sortChanged.emit();
+}
+
+void CFileList::updateHeaders() {
+    // indexed by eSortKey
+    static constexpr std::array<const char*, 3> LABELS = {"Name", "Size", "Modified"};
+
+    for (size_t i = 0; i < m_headers.size(); ++i) {
+        const auto ARROW = i != m_sort.key ? "" : (m_sort.descending ? " ↓" : " ↑");
+        m_headers[i]->setText(std::format("{}{}", LABELS[i], ARROW));
+    }
 }
 
 void CFileList::moveCursor(long delta, bool extend) {

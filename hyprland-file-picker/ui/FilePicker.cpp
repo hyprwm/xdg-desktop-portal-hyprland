@@ -169,6 +169,11 @@ void CFilePicker::buildUI() {
 
     m_selectionListener = m_list->m_events.selectionChanged.listen([this] { onSelectionChanged(); });
     m_activatedListener = m_list->m_events.activated.listen([this](size_t index) { onActivated(index); });
+    m_sortListener      = m_list->m_events.sortChanged.listen([this] {
+        sortEntries(m_allEntries, m_dir, m_list->sortOrder());
+        refresh();
+        updateAccept();
+    });
 
     m_message = makeLabel(m_backend, "", 0.7F, {CFontSize::HT_FONT_SMALL});
     LAYOUT->addChild(m_message);
@@ -353,7 +358,7 @@ SP<IElement> CFilePicker::buildFooter() {
 
 void CFilePicker::navigate(const std::filesystem::path& target, bool remember) {
     const auto DIR     = normalizeDir(target);
-    auto       entries = listDirectory(DIR);
+    auto       entries = listDirectory(DIR, m_list->sortOrder());
     if (!entries) {
         setMessage(std::format("Can't open {}: {}", DIR.string(), entries.error()));
         return;
