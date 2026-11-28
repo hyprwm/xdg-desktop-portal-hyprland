@@ -77,9 +77,9 @@ std::vector<SPlace> defaultPlaces() {
         for (const auto& dir : USER_DIRS) {
             const auto& path = dirs[dir.key];
 
-            // a user dir set to home means it's disabled
+            // a user dir set to home means it's disabled, however it's spelled ($HOME/, a symlink, ...)
             std::error_code ec;
-            if (path == HOME || !std::filesystem::is_directory(path, ec))
+            if (!std::filesystem::is_directory(path, ec) || std::filesystem::equivalent(path, HOME, ec))
                 continue;
 
             places.emplace_back(SPlace{.label = dir.label, .path = path, .icon = dir.icon});
