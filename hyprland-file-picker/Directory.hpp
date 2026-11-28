@@ -24,11 +24,24 @@ struct SFileEntry {
     std::optional<SFileDetails> details;
 };
 
-// sorted with sortEntries
-std::expected<std::vector<SFileEntry>, std::string> listDirectory(const std::filesystem::path& dir);
+enum eSortKey : uint8_t {
+    SORT_NAME = 0,
+    SORT_SIZE,
+    SORT_MODIFIED,
+};
 
-// directories first, then natural, case-insensitive name order
-void sortEntries(std::vector<SFileEntry>& entries);
+struct SSortOrder {
+    eSortKey key        = SORT_NAME;
+    bool     descending = false;
+};
+
+// sorted with sortEntries
+std::expected<std::vector<SFileEntry>, std::string> listDirectory(const std::filesystem::path& dir, const SSortOrder& order = {});
+
+// directories first, then by the key, ties in natural, case-insensitive name order.
+// Directories have no size, so they keep name order for it.
+// Sorting by size or time stats the entries in dir that have no details yet.
+void sortEntries(std::vector<SFileEntry>& entries, const std::filesystem::path& dir, const SSortOrder& order = {});
 // <0, 0 or >0 like strcmp, digit runs compare by value
 int naturalCompare(std::string_view a, std::string_view b);
 

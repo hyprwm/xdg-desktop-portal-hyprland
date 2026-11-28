@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <compare>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -21,7 +22,21 @@ static unsigned char fold(char c) {
     return c;
 }
 
-std::expected<std::vector<SFileEntry>, std::string> listDirectory(const std::filesystem::path& dir) {
+static std::strong_ordering compareKey(const SFileEntry& a, const SFileEntry& b, eSortKey key) {
+    const auto DETAILS_A = a.details.value_or(SFileDetails{});
+    const auto DETAILS_B = b.details.value_or(SFileDetails{});
+
+    switch (key) {
+        case SORT_NAME: return naturalCompare(a.name, b.name) <=> 0;
+        // only ever compared with another directory here
+        case SORT_SIZE: return a.directory ? std::strong_ordering::equal : DETAILS_A.size <=> DETAILS_B.size;
+        case SORT_MODIFIED: return DETAILS_A.modified <=> DETAILS_B.modified;
+    }
+
+    return std::strong_ordering::equal;
+}
+
+std::expected<std::vector<SFileEntry>, std::string> listDirectory(const std::filesystem::path& dir, const SSortOrder& order) {
     std::error_code                     ec;
     std::filesystem::directory_iterator it{dir, ec};
     if (ec)
@@ -49,14 +64,24 @@ std::expected<std::vector<SFileEntry>, std::string> listDirectory(const std::fil
     if (ec)
         return std::unexpected(ec.message());
 
-    sortEntries(entries);
+    sortEntries(entries, dir, order);
     return entries;
 }
 
-void sortEntries(std::vector<SFileEntry>& entries) {
-    std::ranges::sort(entries, [](const SFileEntry& a, const SFileEntry& b) {
+void sortEntries(std::vector<SFileEntry>& entries, const std::filesystem::path& dir, const SSortOrder& order) {
+    if (order.key != SORT_NAME) {
+        for (auto& entry : entries) {
+            if (!entry.details)
+                entry.details = fileDetails(dir / entry.name);
+        }
+    }
+
+    std::ranges::sort(entries, [&order](const SFileEntry& a, const SFileEntry& b) {
         if (a.directory != b.directory)
             return a.directory;
+
+        if (const auto KEY = compareKey(a, b, order.key); KEY != 0)
+            return order.descending ? KEY > 0 : KEY < 0;
 
         return naturalCompare(a.name, b.name) < 0;
     });
