@@ -9,17 +9,19 @@
 #include <string_view>
 #include <vector>
 
+struct SFileDetails {
+    bool      valid    = false;
+    uintmax_t size     = 0;
+    time_t    modified = 0;
+};
+
 struct SFileEntry {
     std::string name;
     // symlinks to directories count as directories
     bool directory = false;
     bool hidden    = false;
-};
-
-struct SFileDetails {
-    bool      valid    = false;
-    uintmax_t size     = 0;
-    time_t    modified = 0;
+    // stat'ed once something needs them
+    std::optional<SFileDetails> details;
 };
 
 // sorted with sortEntries
