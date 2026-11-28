@@ -6,6 +6,7 @@
 #include "QuickSearch.hpp"
 
 #include <array>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <unistd.h>
@@ -207,6 +208,26 @@ static bool testUserDirs() {
                   "user-dirs.dirs is parsed wrong");
 }
 
+static bool testPlaces() {
+    const auto HOME = std::filesystem::temp_directory_path() / ("hyprland-file-picker-places-" + std::to_string(getpid()));
+    std::filesystem::create_directories(HOME / ".config");
+    std::filesystem::create_directory(HOME / "Documents");
+    std::filesystem::create_directory(HOME / "Music");
+    std::ofstream(HOME / ".config" / "user-dirs.dirs") << "XDG_DESKTOP_DIR=\"$HOME/\"\n"
+                                                          "XDG_MUSIC_DIR=\"$HOME/.\"\n";
+
+    setenv("HOME", HOME.c_str(), 1);
+    setenv("XDG_CONFIG_HOME", (HOME / ".config").c_str(), 1);
+
+    std::vector<std::string> labels;
+    for (const auto& place : defaultPlaces()) {
+        labels.emplace_back(place.label);
+    }
+
+    std::filesystem::remove_all(HOME);
+    return expect(labels == std::vector<std::string>{"Home", "Documents", "File System"}, "user dirs pointing to home must be hidden");
+}
+
 static bool testQuickSearch() {
     bool                          success = true;
 
@@ -258,6 +279,7 @@ int main() {
     success &= testFormatting();
     success &= testListing();
     success &= testUserDirs();
+    success &= testPlaces();
     success &= testQuickSearch();
 
     return success ? 0 : 1;
