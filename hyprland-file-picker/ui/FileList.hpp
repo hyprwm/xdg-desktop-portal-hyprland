@@ -64,42 +64,41 @@ class CFileList {
         bool                  attached = false;
     };
 
-    void                                     updateRows();
-    void                                     addSlot();
-    void                                     bind(SSlot& slot, size_t index);
-    void                                     detach(SSlot& slot);
-    void                                     click(size_t index);
-    void                                     setCursor(size_t index, bool extend);
-    void                                     selectOnly(size_t index);
-    void                                     selectRange(size_t from, size_t to);
-    void                                     refreshStates();
-    void                                     ensureVisible(size_t index);
-    eRowState                                stateFor(size_t index) const;
-    SP<Hyprtoolkit::ISystemIconDescription>  iconFor(const SFileEntry& entry);
+    void                                    updateRows();
+    void                                    addSlot();
+    void                                    bind(SSlot& slot, size_t index);
+    void                                    detach(SSlot& slot);
+    void                                    click(size_t index);
+    void                                    setCursor(size_t index, bool extend);
+    void                                    selectOnly(size_t index);
+    void                                    selectRange(size_t from, size_t to);
+    void                                    refreshStates();
+    void                                    ensureVisible(size_t index);
+    eRowState                               stateFor(size_t index) const;
+    SP<Hyprtoolkit::ISystemIconDescription> iconFor(const SFileEntry& entry);
 
-    SP<Hyprtoolkit::IBackend>                m_backend;
-    SP<CIconCache>                           m_icons;
-    SP<CMimeDatabase>                        m_mime;
+    SP<Hyprtoolkit::IBackend>               m_backend;
+    SP<CIconCache>                          m_icons;
+    SP<CMimeDatabase>                       m_mime;
 
-    SP<Hyprtoolkit::CColumnLayoutElement>    m_root;
-    SP<Hyprtoolkit::CNullElement>            m_viewport;
-    SP<Hyprtoolkit::CScrollAreaElement>      m_scroll;
-    SP<Hyprtoolkit::CNullElement>            m_content;
-    SP<Hyprtoolkit::CTextElement>            m_placeholder;
-    bool                                     m_placeholderShown = false;
+    SP<Hyprtoolkit::CColumnLayoutElement>   m_root;
+    SP<Hyprtoolkit::CNullElement>           m_viewport;
+    SP<Hyprtoolkit::CScrollAreaElement>     m_scroll;
+    SP<Hyprtoolkit::CNullElement>           m_content;
+    SP<Hyprtoolkit::CTextElement>           m_placeholder;
+    bool                                    m_placeholderShown = false;
 
-    std::filesystem::path                    m_dir;
-    std::vector<SFileEntry>                  m_entries;
-    std::vector<std::optional<SFileDetails>> m_details;
-    std::vector<bool>                        m_selected;
-    std::optional<size_t>                    m_cursor;
-    std::optional<size_t>                    m_anchor;
+    std::filesystem::path                   m_dir;
+    std::vector<SFileEntry>                 m_entries;
+    std::vector<bool>                       m_selected;
+    std::optional<size_t>                   m_cursor;
+    std::optional<size_t>                   m_anchor;
 
-    std::vector<SSlot>                       m_slots;
-    float                                    m_rowHeight = 0.F;
+    std::vector<SSlot>                      m_slots;
+    float                                   m_rowHeight = 0.F;
 
-    bool                                     m_multiple = false;
+    bool                                    m_multiple = false;
 
-    std::optional<size_t>                    m_lastClicked;
-    std::chrono::steady_clock::time_point    m_lastClickTime;
+    std::optional<size_t>                   m_lastClicked;
+    std::chrono::steady_clock::time_point   m_lastClickTime;
 };

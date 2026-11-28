@@ -75,7 +75,6 @@ SP<IElement> CFileList::element() const {
 void CFileList::setEntries(const std::filesystem::path& dir, std::vector<SFileEntry> entries, const std::string& placeholder) {
     m_dir     = dir;
     m_entries = std::move(entries);
-    m_details.assign(m_entries.size(), std::nullopt);
     m_selected.assign(m_entries.size(), false);
     m_cursor.reset();
     m_anchor.reset();
@@ -206,14 +205,14 @@ void CFileList::addSlot() {
 void CFileList::bind(SSlot& slot, size_t index) {
     slot.index = index;
 
-    const auto& ENTRY = m_entries[index];
+    auto& entry = m_entries[index];
 
     // only rows that get shown are ever stat'ed
-    if (!m_details[index])
-        m_details[index] = fileDetails(m_dir / ENTRY.name);
+    if (!entry.details)
+        entry.details = fileDetails(m_dir / entry.name);
 
-    const auto& DETAILS = *m_details[index];
-    slot.row->setContent(iconFor(ENTRY), ENTRY.name, DETAILS.valid && !ENTRY.directory ? formatSize(DETAILS.size) : "", DETAILS.valid ? formatModified(DETAILS.modified) : "");
+    const auto& DETAILS = *entry.details;
+    slot.row->setContent(iconFor(entry), entry.name, DETAILS.valid && !entry.directory ? formatSize(DETAILS.size) : "", DETAILS.valid ? formatModified(DETAILS.modified) : "");
     slot.row->setState(stateFor(index));
     slot.row->setHovered(false);
     slot.row->element()->setAbsolutePosition({0.F, index * m_rowHeight});
