@@ -124,6 +124,7 @@ class CFilePicker {
 
     Hyprutils::Signal::CHyprSignalListener m_selectionListener;
     Hyprutils::Signal::CHyprSignalListener m_activatedListener;
+    Hyprutils::Signal::CHyprSignalListener m_sortListener;
 
     std::filesystem::path                  m_dir;
     // the path box shows this unless the user edited it

@@ -6,6 +6,7 @@
 
 #include <hyprutils/signal/Signal.hpp>
 
+#include <array>
 #include <chrono>
 #include <filesystem>
 #include <optional>
@@ -51,10 +52,15 @@ class CFileList {
     // selects only this entry and scrolls to it
     void select(size_t index);
 
+    // picked by clicking the column headers
+    const SSortOrder& sortOrder() const;
+
     struct {
         Hyprutils::Signal::CSignalT<> selectionChanged;
         // double clicked
         Hyprutils::Signal::CSignalT<size_t> activated;
+        // the entries are left for the owner to sort and set again
+        Hyprutils::Signal::CSignalT<> sortChanged;
     } m_events;
 
   private:
@@ -74,6 +80,8 @@ class CFileList {
     void                                    selectRange(size_t from, size_t to);
     void                                    refreshStates();
     void                                    ensureVisible(size_t index);
+    void                                    sortBy(eSortKey key);
+    void                                    updateHeaders();
     eRowState                               stateFor(size_t index) const;
     SP<Hyprtoolkit::ISystemIconDescription> iconFor(const SFileEntry& entry);
 
@@ -82,23 +90,26 @@ class CFileList {
     SP<CMimeDatabase>                       m_mime;
 
     SP<Hyprtoolkit::CColumnLayoutElement>   m_root;
-    SP<Hyprtoolkit::CNullElement>           m_viewport;
-    SP<Hyprtoolkit::CScrollAreaElement>     m_scroll;
-    SP<Hyprtoolkit::CNullElement>           m_content;
-    SP<Hyprtoolkit::CTextElement>           m_placeholder;
-    bool                                    m_placeholderShown = false;
+    // indexed by eSortKey
+    std::array<SP<Hyprtoolkit::CTextElement>, 3> m_headers;
+    SP<Hyprtoolkit::CNullElement>                m_viewport;
+    SP<Hyprtoolkit::CScrollAreaElement>          m_scroll;
+    SP<Hyprtoolkit::CNullElement>                m_content;
+    SP<Hyprtoolkit::CTextElement>                m_placeholder;
+    bool                                         m_placeholderShown = false;
 
-    std::filesystem::path                   m_dir;
-    std::vector<SFileEntry>                 m_entries;
-    std::vector<bool>                       m_selected;
-    std::optional<size_t>                   m_cursor;
-    std::optional<size_t>                   m_anchor;
+    std::filesystem::path                        m_dir;
+    std::vector<SFileEntry>                      m_entries;
+    std::vector<bool>                            m_selected;
+    std::optional<size_t>                        m_cursor;
+    std::optional<size_t>                        m_anchor;
+    SSortOrder                                   m_sort;
 
-    std::vector<SSlot>                      m_slots;
-    float                                   m_rowHeight = 0.F;
+    std::vector<SSlot>                           m_slots;
+    float                                        m_rowHeight = 0.F;
 
-    bool                                    m_multiple = false;
+    bool                                         m_multiple = false;
 
-    std::optional<size_t>                   m_lastClicked;
-    std::chrono::steady_clock::time_point   m_lastClickTime;
+    std::optional<size_t>                        m_lastClicked;
+    std::chrono::steady_clock::time_point        m_lastClickTime;
 };
