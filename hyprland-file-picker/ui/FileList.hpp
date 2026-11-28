@@ -41,7 +41,7 @@ class CFileList {
     void                           setEntries(const std::filesystem::path& dir, std::vector<SFileEntry> entries, const std::string& placeholder);
     const std::vector<SFileEntry>& entries() const;
 
-    // with multiple, a click toggles the entry instead of selecting only it
+    // with multiple, ctrl+click toggles an entry and shift+click selects a range up to it
     void                  setMultiple(bool multiple);
 
     std::vector<size_t>   selection() const;
