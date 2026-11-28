@@ -28,8 +28,10 @@ static constexpr float SIDEBAR_WIDTH  = 170.F;
 
 // keysyms we handle, values from xkbcommon-keysyms.h
 enum eKeysym : uint32_t {
+    KEYSYM_A_UPPER   = 0x0041,
     KEYSYM_H_UPPER   = 0x0048,
     KEYSYM_L_UPPER   = 0x004c,
+    KEYSYM_A_LOWER   = 0x0061,
     KEYSYM_H_LOWER   = 0x0068,
     KEYSYM_L_LOWER   = 0x006c,
     KEYSYM_BACKSPACE = 0xff08,
@@ -494,6 +496,15 @@ void CFilePicker::onKey(const Input::SKeyboardKeyEvent& event) {
                 goBack();
             else
                 goForward();
+            break;
+
+        case KEYSYM_A_LOWER:
+        case KEYSYM_A_UPPER:
+            // a focused textbox selects its own text
+            if (!CTRL || textFocused())
+                break;
+
+            m_list->selectAll();
             break;
 
         case KEYSYM_H_LOWER:

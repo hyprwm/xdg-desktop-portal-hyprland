@@ -51,6 +51,8 @@ class CFileList {
     void moveCursor(long delta, bool extend);
     // selects only this entry and scrolls to it
     void select(size_t index);
+    // with multiple, selects every entry and keeps the cursor
+    void selectAll();
 
     // picked by clicking the column headers
     const SSortOrder& sortOrder() const;
