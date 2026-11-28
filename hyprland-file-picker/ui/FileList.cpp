@@ -280,10 +280,14 @@ void CFileList::click(size_t index) {
     m_lastClicked           = DOUBLE_CLICK ? std::nullopt : std::optional{index};
     m_lastClickTime         = NOW;
 
+    const auto MODS = m_backend->currentModifiers();
+
     // the second click of a double click must not toggle the entry back off
     if (DOUBLE_CLICK)
         m_selected[index] = true;
-    else if (m_multiple) {
+    else if (m_multiple && (MODS & Input::HT_MODIFIER_SHIFT) && m_anchor)
+        selectRange(*m_anchor, index);
+    else if (m_multiple && (MODS & Input::HT_MODIFIER_CTRL)) {
         m_selected[index] = !m_selected[index];
         m_anchor          = index;
     } else
