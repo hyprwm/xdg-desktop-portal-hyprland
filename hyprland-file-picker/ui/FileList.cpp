@@ -184,6 +184,15 @@ void CFileList::select(size_t index) {
         setCursor(index, false);
 }
 
+void CFileList::selectAll() {
+    if (!m_multiple || m_entries.empty())
+        return;
+
+    std::ranges::fill(m_selected, true);
+    refreshStates();
+    m_events.selectionChanged.emit();
+}
+
 void CFileList::setCursor(size_t index, bool extend) {
     if (extend && m_multiple && m_anchor)
         selectRange(*m_anchor, index);
