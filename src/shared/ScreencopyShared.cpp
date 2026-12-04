@@ -306,7 +306,8 @@ wl_shm_format wlSHMFromDrmFourcc(uint32_t format) {
         case DRM_FORMAT_ARGB2101010:
         case DRM_FORMAT_ABGR2101010:
         case DRM_FORMAT_RGBA1010102:
-        case DRM_FORMAT_BGRA1010102: return (wl_shm_format)format;
+        case DRM_FORMAT_BGRA1010102:
+        case DRM_FORMAT_BGR888: return (wl_shm_format)format;
         default: Debug::log(ERR, "[screencopy] Unknown format {}", format); abort();
     }
 }
