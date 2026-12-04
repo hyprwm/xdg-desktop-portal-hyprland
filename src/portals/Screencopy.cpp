@@ -721,6 +721,16 @@ bool CScreencopyPortal::hasToplevelCapabilities() {
     return !!m_sState.toplevel;
 }
 
+void CScreencopyPortal::onToplevelClosed(SP<CCZwlrForeignToplevelHandleV1> handle) {
+    for (const auto& session : m_vSessions) {
+        if (session->selection.type != TYPE_WINDOW || session->selection.windowHandle != handle || !session->sharingData.active)
+            continue;
+
+        Debug::log(LOG, "[screencopy] Shared window closed");
+        session->stopCapture();
+    }
+}
+
 bool CScreencopyPortal::hasWorkspaceCapabilities() {
     return m_sState.icc && m_sState.workspaceSource && g_pPortalManager->m_sHelpers.workspaceTracker;
 }
