@@ -860,6 +860,13 @@ void CPipewireConnection::removeSessionFrameCallbacks(CScreencopyPortal::SSessio
 }
 
 CPipewireConnection::~CPipewireConnection() {
+    // pw_core_disconnect() destroys our streams and fires their listeners, which would
+    // reach into sessions and a portal that are already gone at this point
+    for (const auto& stream : m_vStreams) {
+        if (stream->stream)
+            spa_hook_remove(&stream->streamListener);
+    }
+
     if (m_pCore) {
         spa_hook_remove(&m_coreListener);
         pw_core_disconnect(m_pCore);
