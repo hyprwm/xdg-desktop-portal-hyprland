@@ -731,6 +731,16 @@ void CScreencopyPortal::onToplevelClosed(SP<CCZwlrForeignToplevelHandleV1> handl
     }
 }
 
+void CScreencopyPortal::onOutputRemoved(const std::string& name) {
+    for (const auto& session : m_vSessions) {
+        if ((session->selection.type != TYPE_OUTPUT && session->selection.type != TYPE_GEOMETRY) || session->selection.output != name || !session->sharingData.active)
+            continue;
+
+        Debug::log(LOG, "[screencopy] Shared output {} removed", name);
+        session->stopCapture();
+    }
+}
+
 bool CScreencopyPortal::hasWorkspaceCapabilities() {
     return m_sState.icc && m_sState.workspaceSource && g_pPortalManager->m_sHelpers.workspaceTracker;
 }

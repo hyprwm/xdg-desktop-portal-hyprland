@@ -287,6 +287,10 @@ void CPortalManager::onGlobal(uint32_t name, const char* interface, uint32_t ver
 }
 
 void CPortalManager::onGlobalRemoved(uint32_t name) {
+    const auto OUTPUT = std::ranges::find_if(m_vOutputs, [&](const auto& other) { return other->id == name; });
+    if (OUTPUT != m_vOutputs.end() && m_sPortals.screencopy)
+        m_sPortals.screencopy->onOutputRemoved((*OUTPUT)->name);
+
     std::erase_if(m_vOutputs, [&](const auto& other) { return other->id == name; });
 }
 
