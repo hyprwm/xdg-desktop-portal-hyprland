@@ -364,6 +364,8 @@ bool CScreencopyPortal::startSharing(CScreencopyPortal::SSession* pSession) {
 void CScreencopyPortal::startFrameCopy(CScreencopyPortal::SSession* pSession) {
     ++pSession->sharingData.frameTimerGeneration;
     pSession->sharingData.frameTimerPending = false;
+    // the next frame is timed from here, so only the capture itself eats into the frame budget
+    pSession->sharingData.begunFrame = std::chrono::system_clock::now();
     pSession->startCopy();
 
     Debug::log(TRACE, "[screencopy] frame callbacks initialized");
@@ -686,9 +688,8 @@ void CScreencopyPortal::queueNextShareFrame(CScreencopyPortal::SSession* pSessio
         return;
 
     // calculate frame delta and queue next frame
-    const auto FRAMETOOKMS           = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - pSession->sharingData.begunFrame).count() / 1000.0;
-    const auto MSTILNEXTREFRESH      = 1000.0 / (pSession->sharingData.framerate) - FRAMETOOKMS;
-    pSession->sharingData.begunFrame = std::chrono::system_clock::now();
+    const auto FRAMETOOKMS      = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - pSession->sharingData.begunFrame).count() / 1000.0;
+    const auto MSTILNEXTREFRESH = 1000.0 / (pSession->sharingData.framerate) - FRAMETOOKMS;
 
     Debug::log(TRACE, "[screencopy] set fps {}, frame took {:.2f}ms, ms till next refresh {:.2f}, estimated actual fps: {:.2f}", pSession->sharingData.framerate, FRAMETOOKMS,
                MSTILNEXTREFRESH, std::clamp(1000.0 / FRAMETOOKMS, 1.0, (double)pSession->sharingData.framerate));
