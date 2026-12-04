@@ -128,6 +128,7 @@ class CScreencopyPortal {
     void                                 queueNextShareFrame(SSession* pSession);
     bool                                 hasToplevelCapabilities();
     bool                                 hasWorkspaceCapabilities();
+    void                                 onToplevelClosed(SP<CCZwlrForeignToplevelHandleV1> handle);
 
     std::unique_ptr<CPipewireConnection> m_pPipewire;
 
