@@ -81,7 +81,7 @@ class CScreencopyPortal {
         bool                                      initWorkspaceCapture();
         void                                      updateWorkspaceConstraints();
         void                                      startWorkspaceCopy();
-        void                                      stopWorkspaceCapture();
+        void                                      stopCapture();
 
         struct {
             bool                                  active              = false;

@@ -371,6 +371,18 @@ void CScreencopyPortal::startFrameCopy(CScreencopyPortal::SSession* pSession) {
     Debug::log(TRACE, "[screencopy] frame callbacks initialized");
 }
 
+void CScreencopyPortal::SSession::stopCapture() {
+    Debug::log(LOG, "[screencopy] Stopping capture of {}", sessionHandle.c_str());
+    g_pPortalManager->m_sPortals.screencopy->m_pPipewire->destroyStream(this);
+
+    if (!sharingData.started)
+        return;
+
+    sharingData.started = false;
+    if (session && session->object)
+        session->object->emitSignal("Closed").onInterface("org.freedesktop.impl.portal.Session");
+}
+
 void CScreencopyPortal::SSession::startCopy() {
     const auto     POUTPUT       = g_pPortalManager->getOutputFromName(selection.output);
     const uint32_t OVERLAYCURSOR = cursorMode == EMBEDDED ? 1 : 0;
@@ -923,22 +935,19 @@ static void pwStreamStateChange(void* data, pw_stream_state old, pw_stream_state
         }
     }
 
-    if (state == PW_STREAM_STATE_ERROR && PSTREAM->pSession->selection.type == TYPE_WORKSPACE) {
-        Debug::log(ERR, "[workspace] PipeWire stream failed: {}", error ? error : "unknown error");
-        g_pPortalManager->addIdle([session = PSTREAM->pSession->self]() {
-            if (session && session->sharingData.active)
-                session->stopWorkspaceCapture();
-        });
-    } else if (state == PW_STREAM_STATE_UNCONNECTED) {
+    if (state != PW_STREAM_STATE_ERROR && state != PW_STREAM_STATE_UNCONNECTED)
+        return;
+
+    if (state == PW_STREAM_STATE_ERROR)
+        Debug::log(ERR, "[screencopy] PipeWire stream failed: {}", error ? error : "unknown error");
+    else
         g_pPortalManager->m_sPortals.screencopy->m_pPipewire->removeSessionFrameCallbacks(PSTREAM->pSession);
-        if (PSTREAM->pSession->selection.type == TYPE_WORKSPACE) {
-            g_pPortalManager->addIdle([session = PSTREAM->pSession->self]() {
-                if (session && session->sharingData.active)
-                    session->stopWorkspaceCapture();
-            });
-        } else
-            g_pPortalManager->m_sPortals.screencopy->m_pPipewire->destroyStream(PSTREAM->pSession);
-    }
+
+    // the stream is dead, end the session so the app learns about it
+    g_pPortalManager->addIdle([session = PSTREAM->pSession->self]() {
+        if (session && session->sharingData.active)
+            session->stopCapture();
+    });
 }
 
 static void pwStreamParamChanged(void* data, uint32_t id, const spa_pod* param) {
@@ -1152,7 +1161,7 @@ static void retryWorkspaceBufferAllocation(CPipewireConnection::SPWStream* strea
             return;
         STREAM->bufferRetryPending = false;
         if (!STREAM->isDMA || STREAM->dmaBufFailed) {
-            session->stopWorkspaceCapture();
+            session->stopCapture();
             return;
         }
         Debug::log(WARN, "[workspace] DMA-BUF allocation failed, trying SHM");
@@ -1702,7 +1711,7 @@ void CPipewireConnection::updateStreamParam(SPWStream* pStream) {
         Debug::log(ERR, "[workspace] No supported PipeWire buffer format remains");
         g_pPortalManager->addIdle([session = pStream->pSession->self]() {
             if (session && session->sharingData.active)
-                session->stopWorkspaceCapture();
+                session->stopCapture();
         });
     }
     spa_pod_dynamic_builder_clean(&dynBuilder[0]);
