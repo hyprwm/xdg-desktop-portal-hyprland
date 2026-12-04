@@ -26,9 +26,12 @@ SOutput::SOutput(SP<CCWlOutput> output_) : output(output_) {
         Debug::log(LOG, "Found output name {}", name);
     });
     output->setMode([this](CCWlOutput* r, uint32_t flags, int32_t width_, int32_t height_, int32_t refresh) {
-        refreshRate = refresh;
-        width       = width_;
-        height      = height_;
+        // wl_output reports mHz, 0 means unknown
+        if (refresh > 0)
+            refreshRate = refresh / 1000.F;
+
+        width  = width_;
+        height = height_;
     });
     output->setGeometry(
         [this](CCWlOutput* r, int32_t x_, int32_t y_, int32_t physical_width, int32_t physical_height, int32_t subpixel, const char* make, const char* model, int32_t transform_) {
