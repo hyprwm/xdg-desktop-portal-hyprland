@@ -161,8 +161,14 @@ void CPicker::buildOutputContent() {
     for (size_t i = 0; i < m_outputs.size(); ++i) {
         const auto& OUTPUT = m_outputs[i];
         std::string label  = OUTPUT.name;
-        if (!OUTPUT.description.empty() && OUTPUT.description != OUTPUT.name)
-            label += ": " + OUTPUT.description;
+        // the compositor's description usually already ends with " (NAME)"
+        std::string_view description = OUTPUT.description;
+        if (description.ends_with(" (" + OUTPUT.name + ")"))
+            description.remove_suffix(OUTPUT.name.size() + 3);
+
+        if (!description.empty() && description != OUTPUT.name)
+            label += std::format(": {}", description);
+
         if (OUTPUT.hasGeometry)
             label += std::format("  ({}×{} at [{}, {}])", OUTPUT.width, OUTPUT.height, OUTPUT.x, OUTPUT.y);
 
