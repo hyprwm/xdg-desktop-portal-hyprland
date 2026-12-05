@@ -282,6 +282,12 @@ CInputCapturePortal::SSession::SSession(sdbus::ObjectPath requestHandle_, sdbus:
         session.release();
         whandle.reset();
         dead = true;
+
+        // drop the session, and with it any EIS fd the client never collected
+        g_pPortalManager->addIdle([handle = sessionHandle]() {
+            if (g_pPortalManager->m_sPortals.inputCapture)
+                g_pPortalManager->m_sPortals.inputCapture->removeSession(handle);
+        });
     };
 
     request            = createDBusRequest(requestHandle);
