@@ -2,6 +2,7 @@
   lib,
   stdenv,
   cmake,
+  gtest,
   makeWrapper,
   pkg-config,
   hyprland-protocols,
@@ -39,6 +40,7 @@ stdenv.mkDerivation {
   ];
 
   buildInputs = [
+    gtest
     hyprland-protocols
     hyprlang
     hyprtoolkit

@@ -78,4 +78,11 @@ if get_option('tests')
     dependencies: [dependency('hyprutils')],
   )
   test('xdph-file-chooser-data', file_chooser_data_test)
+
+  xdph_tests = executable('xdph_tests',
+    files(['tests/shared/RestoreTokenStore.cpp', 'src/shared/RestoreTokenStore.cpp', 'src/helpers/UUID.cpp']),
+    include_directories: include_directories('src'),
+    dependencies: [dependency('gtest', main: true), dependency('hyprutils'), dependency('uuid')],
+  )
+  test('xdph_tests', xdph_tests, protocol: 'gtest')
 endif
