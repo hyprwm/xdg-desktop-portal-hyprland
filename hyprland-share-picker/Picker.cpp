@@ -141,6 +141,14 @@ void CPicker::rebuildContent() {
         case PICKER_TAB_WORKSPACE: buildWorkspaceContent(); break;
         case PICKER_TAB_REGION: buildRegionContent(); break;
     }
+
+    // the first click of a double click already selected the source
+    for (const auto& button : m_sourceButtons) {
+        button->setMouseButton2([this](const Input::SMouseButtonEvent& event) {
+            if (event.button == Input::MOUSE_BUTTON_LEFT && event.down && event.clickCount == 2)
+                submit();
+        });
+    }
 }
 
 void CPicker::buildOutputContent() {
