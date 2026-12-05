@@ -97,6 +97,11 @@ void CPicker::buildUI() {
     m_allowToken         = CCheckboxBuilder::begin()->toggled(m_allowTokenByDefault)->commence();
     TOKEN_ROW->addChild(m_allowToken);
     const auto TOKEN_LABEL = makeText(m_backend, "Remember this choice for future requests");
+    TOKEN_LABEL->setReceivesMouse(true);
+    TOKEN_LABEL->setMouseButton([this](Input::eMouseButton button, bool down) {
+        if (button == Input::MOUSE_BUTTON_LEFT && down)
+            m_allowToken->setState(!m_allowToken->state());
+    });
     TOKEN_ROW->addChild(TOKEN_LABEL);
     m_mainLayout->addChild(TOKEN_ROW);
 
