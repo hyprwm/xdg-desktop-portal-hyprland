@@ -20,6 +20,7 @@ struct SRestoreData {
     std::string    appID;
     eSelectionType type = TYPE_INVALID;
     std::string    output, windowClass, workspace;
+    uint64_t       windowAddress = 0;
     uint32_t       x = 0, y = 0, w = 0, h = 0;
     uint32_t       cursorMode  = HIDDEN;
     uint32_t       persistMode = 0;

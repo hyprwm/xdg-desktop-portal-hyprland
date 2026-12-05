@@ -106,6 +106,15 @@ if(BUILD_TESTING)
                                              src/shared/FileChooserData.cpp)
   target_link_libraries(xdph-file-chooser-data-test PRIVATE PkgConfig::deps)
   add_test(NAME xdph-file-chooser-data COMMAND xdph-file-chooser-data-test)
+
+  find_package(GTest CONFIG REQUIRED)
+  include(GoogleTest)
+
+  add_executable(xdph_tests tests/shared/RestoreTokenStore.cpp
+                            src/shared/RestoreTokenStore.cpp src/helpers/UUID.cpp)
+  target_include_directories(xdph_tests PRIVATE "src/")
+  target_link_libraries(xdph_tests PRIVATE GTest::gtest_main PkgConfig::deps)
+  gtest_discover_tests(xdph_tests)
 endif()
 
 # protocols

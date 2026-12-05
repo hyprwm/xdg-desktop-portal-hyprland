@@ -48,14 +48,19 @@ static std::unordered_map<std::string, std::string> encode(const SRestoreData& d
             values["h"] = std::to_string(data.h);
             [[fallthrough]];
         case TYPE_OUTPUT: values["output"] = data.output; break;
-        case TYPE_WINDOW: values["window_class"] = data.windowClass; break;
+        case TYPE_WINDOW:
+            values["window_class"] = data.windowClass;
+            if (data.windowAddress)
+                values["window_address"] = std::to_string(data.windowAddress);
+            break;
         case TYPE_WORKSPACE: values["workspace"] = data.workspace; break;
         default: break;
     }
     return values;
 }
 
-static bool readUint(const CKVStateEntry& entry, std::string_view name, uint32_t& value) {
+template <typename T>
+static bool readUint(const CKVStateEntry& entry, std::string_view name, T& value) {
     const auto TEXT = entry.get(name);
     if (!TEXT || TEXT->empty())
         return false;
@@ -80,6 +85,11 @@ static std::optional<SRestoreData> decode(const CKVStateEntry& entry) {
     data.output      = entry.get("output").value_or("");
     data.windowClass = entry.get("window_class").value_or("");
     data.workspace   = entry.get("workspace").value_or("");
+
+    // tokens issued before window addresses were stored have none
+    if (data.type == TYPE_WINDOW && entry.get("window_address") && !readUint(entry, "window_address", data.windowAddress))
+        return std::nullopt;
+
     if (data.type == TYPE_GEOMETRY && (!readUint(entry, "x", data.x) || !readUint(entry, "y", data.y) || !readUint(entry, "w", data.w) || !readUint(entry, "h", data.h)))
         return std::nullopt;
 
