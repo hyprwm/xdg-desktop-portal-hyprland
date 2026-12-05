@@ -81,7 +81,7 @@ class CScreencopyPortal {
         bool                                      initWorkspaceCapture();
         void                                      updateWorkspaceConstraints();
         void                                      startWorkspaceCopy();
-        void                                      stopWorkspaceCapture();
+        void                                      stopCapture();
 
         struct {
             bool                                  active              = false;
@@ -128,6 +128,8 @@ class CScreencopyPortal {
     void                                 queueNextShareFrame(SSession* pSession);
     bool                                 hasToplevelCapabilities();
     bool                                 hasWorkspaceCapabilities();
+    void                                 onToplevelClosed(SP<CCZwlrForeignToplevelHandleV1> handle);
+    void                                 onOutputRemoved(const std::string& name);
 
     std::unique_ptr<CPipewireConnection> m_pPipewire;
 

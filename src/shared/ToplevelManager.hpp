@@ -23,7 +23,8 @@ class CToplevelManager {
 
     void                             activate();
     void                             deactivate();
-    SP<SToplevelHandle>              handleFromClass(const std::string& windowClass);
+    SP<SToplevelHandle>              handleFromWindowAddress(uint64_t address);
+    SP<SToplevelHandle>              uniqueHandleFromClass(const std::string& windowClass);
     SP<SToplevelHandle>              handleFromHandleLower(uint32_t handle);
     SP<SToplevelHandle>              handleFromHandleFull(uint64_t handle);
 

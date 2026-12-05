@@ -82,13 +82,13 @@ static void workspaceFrameFailed(WP<CScreencopyPortal::SSession> session, CImage
 
     session->sharingData.status = FRAME_NONE;
     if (failure == CImageCopyCapture::FAILURE_STOPPED) {
-        session->stopWorkspaceCapture();
+        session->stopCapture();
         return;
     }
 
     if (++session->sharingData.copyRetries > MAX_RETRIES) {
         Debug::log(ERR, "[workspace] Capture failed after {} retries", MAX_RETRIES);
-        session->stopWorkspaceCapture();
+        session->stopCapture();
         return;
     }
 
@@ -107,7 +107,7 @@ static void waitForWorkspaceBuffers(CScreencopyPortal::SSession& session) {
 
     if (NOW - data.iccBufferWaitStarted >= std::chrono::seconds(5)) {
         Debug::log(ERR, "[workspace] Timed out waiting for compatible PipeWire buffers");
-        session.stopWorkspaceCapture();
+        session.stopCapture();
         return;
     }
 
@@ -150,7 +150,7 @@ bool CScreencopyPortal::SSession::initWorkspaceCapture() {
     sharingData.icc->onStopped = [weak = self]() {
         if (!weak || !weak->sharingData.active)
             return;
-        weak->stopWorkspaceCapture();
+        weak->stopCapture();
     };
     sharingData.icc->onFailed = [weak = self](CImageCopyCapture::eFailure failure) { workspaceFrameFailed(weak, failure); };
     sharingData.icc->onReady  = [weak = self](const CImageCopyCapture::SFrame& frame) {
@@ -209,7 +209,7 @@ void CScreencopyPortal::SSession::updateWorkspaceConstraints() {
     const auto&        CONSTRAINTS = sharingData.icc->constraints();
     constexpr uint64_t MAX_SIZE    = std::numeric_limits<int32_t>::max();
     if (!CONSTRAINTS.width || !CONSTRAINTS.height || CONSTRAINTS.width > MAX_SIZE || CONSTRAINTS.height > MAX_SIZE) {
-        stopWorkspaceCapture();
+        stopCapture();
         return;
     }
 
@@ -263,7 +263,7 @@ void CScreencopyPortal::SSession::updateWorkspaceConstraints() {
 
     if (shm.fmt == DRM_FORMAT_INVALID && (dma.fmt == DRM_FORMAT_INVALID || workspaceForceSHM() || (stream && stream->dmaBufFailed))) {
         Debug::log(ERR, "[workspace] No usable capture buffer format");
-        stopWorkspaceCapture();
+        stopCapture();
         return;
     }
 
@@ -363,16 +363,4 @@ void CScreencopyPortal::SSession::startWorkspaceCopy() {
     sharingData.status               = FRAME_QUEUED;
     if (!sharingData.icc->capture(BUFFER->wlBuffer))
         workspaceFrameFailed(self, CImageCopyCapture::FAILURE_UNKNOWN);
-}
-
-void CScreencopyPortal::SSession::stopWorkspaceCapture() {
-    Debug::log(LOG, "[workspace] Stopping capture of {}", selection.workspace);
-    g_pPortalManager->m_sPortals.screencopy->m_pPipewire->destroyStream(this);
-
-    if (!sharingData.started)
-        return;
-
-    sharingData.started = false;
-    if (session && session->object)
-        session->object->emitSignal("Closed").onInterface("org.freedesktop.impl.portal.Session");
 }

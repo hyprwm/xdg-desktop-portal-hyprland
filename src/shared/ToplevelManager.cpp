@@ -18,6 +18,9 @@ SToplevelHandle::SToplevelHandle(SP<CCZwlrForeignToplevelHandleV1> handle_) : ha
     handle->setClosed([this](CCZwlrForeignToplevelHandleV1* r) {
         Debug::log(TRACE, "[toplevel] toplevel at {} closed", (void*)this);
 
+        if (g_pPortalManager->m_sPortals.screencopy)
+            g_pPortalManager->m_sPortals.screencopy->onToplevelClosed(handle);
+
         if (g_pPortalManager->m_sHelpers.toplevelMapping)
             g_pPortalManager->m_sHelpers.toplevelMapping->m_muAddresses.erase(this->handle);
         // frees `this`
@@ -75,13 +78,32 @@ void CToplevelManager::deactivate() {
     Debug::log(LOG, "[toplevel] unbound manager");
 }
 
-SP<SToplevelHandle> CToplevelManager::handleFromClass(const std::string& windowClass) {
+SP<SToplevelHandle> CToplevelManager::handleFromWindowAddress(uint64_t address) {
+    const auto& MAPPING = g_pPortalManager->m_sHelpers.toplevelMapping;
+    if (!address || !MAPPING)
+        return nullptr;
+
     for (auto& tl : m_vToplevels) {
-        if (tl->windowClass == windowClass)
+        if (MAPPING->getWindowForToplevel(tl->handle) == address)
             return tl;
     }
 
     return nullptr;
+}
+
+SP<SToplevelHandle> CToplevelManager::uniqueHandleFromClass(const std::string& windowClass) {
+    SP<SToplevelHandle> found;
+    for (auto& tl : m_vToplevels) {
+        if (tl->windowClass != windowClass)
+            continue;
+
+        if (found)
+            return nullptr;
+
+        found = tl;
+    }
+
+    return found;
 }
 
 SP<SToplevelHandle> CToplevelManager::handleFromHandleLower(uint32_t handle) {

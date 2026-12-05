@@ -118,7 +118,14 @@ dbUasv CScreencopyPortal::onSelectSources(sdbus::ObjectPath requestHandle, sdbus
                     break;
                 }
                 case TYPE_WINDOW: {
-                    const auto HANDLE = hasToplevelCapabilities() ? g_pPortalManager->m_sHelpers.toplevel->handleFromClass(DATA->windowClass) : nullptr;
+                    if (!hasToplevelCapabilities())
+                        break;
+
+                    // the exact window if it's still around, otherwise only a class that can't be mistaken for another window
+                    auto HANDLE = g_pPortalManager->m_sHelpers.toplevel->handleFromWindowAddress(DATA->windowAddress);
+                    if (!HANDLE || HANDLE->windowClass != DATA->windowClass)
+                        HANDLE = g_pPortalManager->m_sHelpers.toplevel->uniqueHandleFromClass(DATA->windowClass);
+
                     if (HANDLE) {
                         SHAREDATA.windowClass  = DATA->windowClass;
                         SHAREDATA.windowHandle = HANDLE->handle;
@@ -210,18 +217,20 @@ dbUasv CScreencopyPortal::onStart(sdbus::ObjectPath requestHandle, sdbus::Object
     PSESSION->sharingData.started = true;
 
     const auto&        SELECTION = PSESSION->selection;
+    const auto&        MAPPING   = g_pPortalManager->m_sHelpers.toplevelMapping;
     const SRestoreData RESTORE   = {
-        .appID       = PSESSION->appid,
-        .type        = SELECTION.type,
-        .output      = SELECTION.output,
-        .windowClass = SELECTION.windowClass,
-        .workspace   = SELECTION.workspace,
-        .x           = SELECTION.x,
-        .y           = SELECTION.y,
-        .w           = SELECTION.w,
-        .h           = SELECTION.h,
-        .cursorMode  = PSESSION->cursorMode,
-        .persistMode = PSESSION->persistMode,
+        .appID         = PSESSION->appid,
+        .type          = SELECTION.type,
+        .output        = SELECTION.output,
+        .windowClass   = SELECTION.windowClass,
+        .workspace     = SELECTION.workspace,
+        .windowAddress = MAPPING && SELECTION.windowHandle ? MAPPING->getWindowForToplevel(SELECTION.windowHandle) : 0,
+        .x             = SELECTION.x,
+        .y             = SELECTION.y,
+        .w             = SELECTION.w,
+        .h             = SELECTION.h,
+        .cursorMode    = PSESSION->cursorMode,
+        .persistMode   = PSESSION->persistMode,
     };
     auto options = ScreencopyRestore::issue(*m_pRestoreTokens, RESTORE, SELECTION.allowToken);
     if (options.contains("restore_data"))
@@ -364,9 +373,23 @@ bool CScreencopyPortal::startSharing(CScreencopyPortal::SSession* pSession) {
 void CScreencopyPortal::startFrameCopy(CScreencopyPortal::SSession* pSession) {
     ++pSession->sharingData.frameTimerGeneration;
     pSession->sharingData.frameTimerPending = false;
+    // the next frame is timed from here, so only the capture itself eats into the frame budget
+    pSession->sharingData.begunFrame = std::chrono::system_clock::now();
     pSession->startCopy();
 
     Debug::log(TRACE, "[screencopy] frame callbacks initialized");
+}
+
+void CScreencopyPortal::SSession::stopCapture() {
+    Debug::log(LOG, "[screencopy] Stopping capture of {}", sessionHandle.c_str());
+    g_pPortalManager->m_sPortals.screencopy->m_pPipewire->destroyStream(this);
+
+    if (!sharingData.started)
+        return;
+
+    sharingData.started = false;
+    if (session && session->object)
+        session->object->emitSignal("Closed").onInterface("org.freedesktop.impl.portal.Session");
 }
 
 void CScreencopyPortal::SSession::startCopy() {
@@ -686,9 +709,8 @@ void CScreencopyPortal::queueNextShareFrame(CScreencopyPortal::SSession* pSessio
         return;
 
     // calculate frame delta and queue next frame
-    const auto FRAMETOOKMS           = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - pSession->sharingData.begunFrame).count() / 1000.0;
-    const auto MSTILNEXTREFRESH      = 1000.0 / (pSession->sharingData.framerate) - FRAMETOOKMS;
-    pSession->sharingData.begunFrame = std::chrono::system_clock::now();
+    const auto FRAMETOOKMS      = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now() - pSession->sharingData.begunFrame).count() / 1000.0;
+    const auto MSTILNEXTREFRESH = 1000.0 / (pSession->sharingData.framerate) - FRAMETOOKMS;
 
     Debug::log(TRACE, "[screencopy] set fps {}, frame took {:.2f}ms, ms till next refresh {:.2f}, estimated actual fps: {:.2f}", pSession->sharingData.framerate, FRAMETOOKMS,
                MSTILNEXTREFRESH, std::clamp(1000.0 / FRAMETOOKMS, 1.0, (double)pSession->sharingData.framerate));
@@ -706,6 +728,26 @@ void CScreencopyPortal::queueNextShareFrame(CScreencopyPortal::SSession* pSessio
 }
 bool CScreencopyPortal::hasToplevelCapabilities() {
     return !!m_sState.toplevel;
+}
+
+void CScreencopyPortal::onToplevelClosed(SP<CCZwlrForeignToplevelHandleV1> handle) {
+    for (const auto& session : m_vSessions) {
+        if (session->selection.type != TYPE_WINDOW || session->selection.windowHandle != handle || !session->sharingData.active)
+            continue;
+
+        Debug::log(LOG, "[screencopy] Shared window closed");
+        session->stopCapture();
+    }
+}
+
+void CScreencopyPortal::onOutputRemoved(const std::string& name) {
+    for (const auto& session : m_vSessions) {
+        if ((session->selection.type != TYPE_OUTPUT && session->selection.type != TYPE_GEOMETRY) || session->selection.output != name || !session->sharingData.active)
+            continue;
+
+        Debug::log(LOG, "[screencopy] Shared output {} removed", name);
+        session->stopCapture();
+    }
 }
 
 bool CScreencopyPortal::hasWorkspaceCapabilities() {
@@ -860,6 +902,13 @@ void CPipewireConnection::removeSessionFrameCallbacks(CScreencopyPortal::SSessio
 }
 
 CPipewireConnection::~CPipewireConnection() {
+    // pw_core_disconnect() destroys our streams and fires their listeners, which would
+    // reach into sessions and a portal that are already gone at this point
+    for (const auto& stream : m_vStreams) {
+        if (stream->stream)
+            spa_hook_remove(&stream->streamListener);
+    }
+
     if (m_pCore) {
         spa_hook_remove(&m_coreListener);
         pw_core_disconnect(m_pCore);
@@ -915,22 +964,19 @@ static void pwStreamStateChange(void* data, pw_stream_state old, pw_stream_state
         }
     }
 
-    if (state == PW_STREAM_STATE_ERROR && PSTREAM->pSession->selection.type == TYPE_WORKSPACE) {
-        Debug::log(ERR, "[workspace] PipeWire stream failed: {}", error ? error : "unknown error");
-        g_pPortalManager->addIdle([session = PSTREAM->pSession->self]() {
-            if (session && session->sharingData.active)
-                session->stopWorkspaceCapture();
-        });
-    } else if (state == PW_STREAM_STATE_UNCONNECTED) {
+    if (state != PW_STREAM_STATE_ERROR && state != PW_STREAM_STATE_UNCONNECTED)
+        return;
+
+    if (state == PW_STREAM_STATE_ERROR)
+        Debug::log(ERR, "[screencopy] PipeWire stream failed: {}", error ? error : "unknown error");
+    else
         g_pPortalManager->m_sPortals.screencopy->m_pPipewire->removeSessionFrameCallbacks(PSTREAM->pSession);
-        if (PSTREAM->pSession->selection.type == TYPE_WORKSPACE) {
-            g_pPortalManager->addIdle([session = PSTREAM->pSession->self]() {
-                if (session && session->sharingData.active)
-                    session->stopWorkspaceCapture();
-            });
-        } else
-            g_pPortalManager->m_sPortals.screencopy->m_pPipewire->destroyStream(PSTREAM->pSession);
-    }
+
+    // the stream is dead, end the session so the app learns about it
+    g_pPortalManager->addIdle([session = PSTREAM->pSession->self]() {
+        if (session && session->sharingData.active)
+            session->stopCapture();
+    });
 }
 
 static void pwStreamParamChanged(void* data, uint32_t id, const spa_pod* param) {
@@ -1144,7 +1190,7 @@ static void retryWorkspaceBufferAllocation(CPipewireConnection::SPWStream* strea
             return;
         STREAM->bufferRetryPending = false;
         if (!STREAM->isDMA || STREAM->dmaBufFailed) {
-            session->stopWorkspaceCapture();
+            session->stopCapture();
             return;
         }
         Debug::log(WARN, "[workspace] DMA-BUF allocation failed, trying SHM");
@@ -1694,7 +1740,7 @@ void CPipewireConnection::updateStreamParam(SPWStream* pStream) {
         Debug::log(ERR, "[workspace] No supported PipeWire buffer format remains");
         g_pPortalManager->addIdle([session = pStream->pSession->self]() {
             if (session && session->sharingData.active)
-                session->stopWorkspaceCapture();
+                session->stopCapture();
         });
     }
     spa_pod_dynamic_builder_clean(&dynBuilder[0]);

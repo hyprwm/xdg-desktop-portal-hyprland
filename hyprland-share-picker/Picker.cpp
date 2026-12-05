@@ -97,6 +97,11 @@ void CPicker::buildUI() {
     m_allowToken         = CCheckboxBuilder::begin()->toggled(m_allowTokenByDefault)->commence();
     TOKEN_ROW->addChild(m_allowToken);
     const auto TOKEN_LABEL = makeText(m_backend, "Remember this choice for future requests");
+    TOKEN_LABEL->setReceivesMouse(true);
+    TOKEN_LABEL->setMouseButton([this](Input::eMouseButton button, bool down) {
+        if (button == Input::MOUSE_BUTTON_LEFT && down)
+            m_allowToken->setState(!m_allowToken->state());
+    });
     TOKEN_ROW->addChild(TOKEN_LABEL);
     m_mainLayout->addChild(TOKEN_ROW);
 
@@ -141,6 +146,14 @@ void CPicker::rebuildContent() {
         case PICKER_TAB_WORKSPACE: buildWorkspaceContent(); break;
         case PICKER_TAB_REGION: buildRegionContent(); break;
     }
+
+    // the first click of a double click already selected the source
+    for (const auto& button : m_sourceButtons) {
+        button->setMouseButton2([this](const Input::SMouseButtonEvent& event) {
+            if (event.button == Input::MOUSE_BUTTON_LEFT && event.down && event.clickCount == 2)
+                submit();
+        });
+    }
 }
 
 void CPicker::buildOutputContent() {
@@ -161,8 +174,14 @@ void CPicker::buildOutputContent() {
     for (size_t i = 0; i < m_outputs.size(); ++i) {
         const auto& OUTPUT = m_outputs[i];
         std::string label  = OUTPUT.name;
-        if (!OUTPUT.description.empty() && OUTPUT.description != OUTPUT.name)
-            label += ": " + OUTPUT.description;
+        // the compositor's description usually already ends with " (NAME)"
+        std::string_view description = OUTPUT.description;
+        if (description.ends_with(" (" + OUTPUT.name + ")"))
+            description.remove_suffix(OUTPUT.name.size() + 3);
+
+        if (!description.empty() && description != OUTPUT.name)
+            label += std::format(": {}", description);
+
         if (OUTPUT.hasGeometry)
             label += std::format("  ({}×{} at [{}, {}])", OUTPUT.width, OUTPUT.height, OUTPUT.x, OUTPUT.y);
 

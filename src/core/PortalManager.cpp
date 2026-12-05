@@ -26,9 +26,12 @@ SOutput::SOutput(SP<CCWlOutput> output_) : output(output_) {
         Debug::log(LOG, "Found output name {}", name);
     });
     output->setMode([this](CCWlOutput* r, uint32_t flags, int32_t width_, int32_t height_, int32_t refresh) {
-        refreshRate = refresh;
-        width       = width_;
-        height      = height_;
+        // wl_output reports mHz, 0 means unknown
+        if (refresh > 0)
+            refreshRate = refresh / 1000.F;
+
+        width  = width_;
+        height = height_;
     });
     output->setGeometry(
         [this](CCWlOutput* r, int32_t x_, int32_t y_, int32_t physical_width, int32_t physical_height, int32_t subpixel, const char* make, const char* model, int32_t transform_) {
@@ -103,10 +106,14 @@ void CPortalManager::onGlobal(uint32_t name, const char* interface, uint32_t ver
         m_sPortals.globalShortcuts = std::make_unique<CGlobalShortcutsPortal>(makeShared<CCHyprlandGlobalShortcutsManagerV1>(
             (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &hyprland_global_shortcuts_manager_v1_interface, version)));
     }
-    if (INTERFACE == hyprland_input_capture_manager_v1_interface.name)
-        m_sPortals.inputCapture = std::make_unique<CInputCapturePortal>(makeShared<CCHyprlandInputCaptureManagerV1>(
-            (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &hyprland_input_capture_manager_v1_interface, version)));
-    else if (INTERFACE == zxdg_output_manager_v1_interface.name) {
+    if (INTERFACE == hyprland_input_capture_manager_v1_interface.name) {
+        // v1 can't destroy sessions, and our handles send the v2 destroy request regardless
+        if (version < 2)
+            Debug::log(WARN, "InputCapture requires hyprland_input_capture_manager_v1 version 2, got {}, disabling", version);
+        else
+            m_sPortals.inputCapture = std::make_unique<CInputCapturePortal>(makeShared<CCHyprlandInputCaptureManagerV1>(
+                (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &hyprland_input_capture_manager_v1_interface, std::min(version, 2u))));
+    } else if (INTERFACE == zxdg_output_manager_v1_interface.name) {
         m_sWaylandConnection.xdgOutputManager = makeShared<CCZxdgOutputManagerV1>(
             (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &zxdg_output_manager_v1_interface, std::min(version, 3u)));
 
@@ -284,6 +291,10 @@ void CPortalManager::onGlobal(uint32_t name, const char* interface, uint32_t ver
 }
 
 void CPortalManager::onGlobalRemoved(uint32_t name) {
+    const auto OUTPUT = std::ranges::find_if(m_vOutputs, [&](const auto& other) { return other->id == name; });
+    if (OUTPUT != m_vOutputs.end() && m_sPortals.screencopy)
+        m_sPortals.screencopy->onOutputRemoved((*OUTPUT)->name);
+
     std::erase_if(m_vOutputs, [&](const auto& other) { return other->id == name; });
 }
 
