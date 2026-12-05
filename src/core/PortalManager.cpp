@@ -106,10 +106,14 @@ void CPortalManager::onGlobal(uint32_t name, const char* interface, uint32_t ver
         m_sPortals.globalShortcuts = std::make_unique<CGlobalShortcutsPortal>(makeShared<CCHyprlandGlobalShortcutsManagerV1>(
             (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &hyprland_global_shortcuts_manager_v1_interface, version)));
     }
-    if (INTERFACE == hyprland_input_capture_manager_v1_interface.name)
-        m_sPortals.inputCapture = std::make_unique<CInputCapturePortal>(makeShared<CCHyprlandInputCaptureManagerV1>(
-            (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &hyprland_input_capture_manager_v1_interface, version)));
-    else if (INTERFACE == zxdg_output_manager_v1_interface.name) {
+    if (INTERFACE == hyprland_input_capture_manager_v1_interface.name) {
+        // v1 can't destroy sessions, and our handles send the v2 destroy request regardless
+        if (version < 2)
+            Debug::log(WARN, "InputCapture requires hyprland_input_capture_manager_v1 version 2, got {}, disabling", version);
+        else
+            m_sPortals.inputCapture = std::make_unique<CInputCapturePortal>(makeShared<CCHyprlandInputCaptureManagerV1>(
+                (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &hyprland_input_capture_manager_v1_interface, std::min(version, 2u))));
+    } else if (INTERFACE == zxdg_output_manager_v1_interface.name) {
         m_sWaylandConnection.xdgOutputManager = makeShared<CCZxdgOutputManagerV1>(
             (wl_proxy*)wl_registry_bind((wl_registry*)m_sWaylandConnection.registry->resource(), name, &zxdg_output_manager_v1_interface, std::min(version, 3u)));
 
