@@ -118,7 +118,14 @@ dbUasv CScreencopyPortal::onSelectSources(sdbus::ObjectPath requestHandle, sdbus
                     break;
                 }
                 case TYPE_WINDOW: {
-                    const auto HANDLE = hasToplevelCapabilities() ? g_pPortalManager->m_sHelpers.toplevel->handleFromClass(DATA->windowClass) : nullptr;
+                    if (!hasToplevelCapabilities())
+                        break;
+
+                    // the exact window if it's still around, otherwise only a class that can't be mistaken for another window
+                    auto HANDLE = g_pPortalManager->m_sHelpers.toplevel->handleFromWindowAddress(DATA->windowAddress);
+                    if (!HANDLE || HANDLE->windowClass != DATA->windowClass)
+                        HANDLE = g_pPortalManager->m_sHelpers.toplevel->uniqueHandleFromClass(DATA->windowClass);
+
                     if (HANDLE) {
                         SHAREDATA.windowClass  = DATA->windowClass;
                         SHAREDATA.windowHandle = HANDLE->handle;
@@ -210,18 +217,20 @@ dbUasv CScreencopyPortal::onStart(sdbus::ObjectPath requestHandle, sdbus::Object
     PSESSION->sharingData.started = true;
 
     const auto&        SELECTION = PSESSION->selection;
+    const auto&        MAPPING   = g_pPortalManager->m_sHelpers.toplevelMapping;
     const SRestoreData RESTORE   = {
-        .appID       = PSESSION->appid,
-        .type        = SELECTION.type,
-        .output      = SELECTION.output,
-        .windowClass = SELECTION.windowClass,
-        .workspace   = SELECTION.workspace,
-        .x           = SELECTION.x,
-        .y           = SELECTION.y,
-        .w           = SELECTION.w,
-        .h           = SELECTION.h,
-        .cursorMode  = PSESSION->cursorMode,
-        .persistMode = PSESSION->persistMode,
+        .appID         = PSESSION->appid,
+        .type          = SELECTION.type,
+        .output        = SELECTION.output,
+        .windowClass   = SELECTION.windowClass,
+        .workspace     = SELECTION.workspace,
+        .windowAddress = MAPPING && SELECTION.windowHandle ? MAPPING->getWindowForToplevel(SELECTION.windowHandle) : 0,
+        .x             = SELECTION.x,
+        .y             = SELECTION.y,
+        .w             = SELECTION.w,
+        .h             = SELECTION.h,
+        .cursorMode    = PSESSION->cursorMode,
+        .persistMode   = PSESSION->persistMode,
     };
     auto options = ScreencopyRestore::issue(*m_pRestoreTokens, RESTORE, SELECTION.allowToken);
     if (options.contains("restore_data"))
