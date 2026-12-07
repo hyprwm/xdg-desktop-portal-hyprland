@@ -14,7 +14,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(file_picker_deps REQUIRED IMPORTED_TARGET hyprutils>=0.14.4)
 pkg_check_modules(file_picker_ui_deps REQUIRED IMPORTED_TARGET
-                  hyprtoolkit>=0.7.0 libdrm)
+                  hyprtoolkit>=0.8.0 libdrm)
 
 set(FILE_PICKER_DATA_SOURCES Directory.cpp Glob.cpp MimeDatabase.cpp Places.cpp
                              PickerOptions.cpp QuickSearch.cpp)
