@@ -16,7 +16,7 @@ pkg_check_modules(
   picker_deps
   REQUIRED
   IMPORTED_TARGET
-  hyprtoolkit>=0.6.0
+  hyprtoolkit>=0.8.0
   hyprutils>=0.2.6
   libdrm)
 
