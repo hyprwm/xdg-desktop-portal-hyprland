@@ -27,6 +27,7 @@ using namespace Hyprtoolkit;
 
 static constexpr float TOOLBAR_HEIGHT = 30.F;
 static constexpr float SIDEBAR_WIDTH  = 170.F;
+static constexpr int   DROP_BORDER    = 2;
 
 // keysyms we handle, values from xkbcommon-keysyms.h
 enum eKeysym : uint32_t {
@@ -157,8 +158,13 @@ void CFilePicker::buildUI() {
 
     // nothing inside takes drops, so this covers the whole window
     BACKGROUND->setReceivesDrops(true);
-    BACKGROUND->setDragEnter([](const SDragEvent& event) { acceptUriList(event.offer); });
-    BACKGROUND->setDrop([this](const SDragEvent& event) { onDrop(event.offer); });
+    BACKGROUND->setDragEnter([this](const SDragEvent& event) { setDropHighlight(acceptUriList(event.offer)); });
+    BACKGROUND->setDragLeave([this] { setDropHighlight(false); });
+    BACKGROUND->setDrop([this](const SDragEvent& event) {
+        // no leave comes after a drop
+        setDropHighlight(false);
+        onDrop(event.offer);
+    });
 
     const auto LAYOUT = CColumnLayoutBuilder::begin()->size(fullSize())->gap(8)->commence();
     LAYOUT->setMargin(10);
@@ -171,18 +177,19 @@ void CFilePicker::buildUI() {
     BODY->setGrow(true);
     BODY->addChild(buildSidebar());
 
-    const auto LIST_BACKGROUND = CRectangleBuilder::begin()
-                                     ->color([this] { return m_backend->getPalette()->m_colors.base; })
-                                     ->rounding(m_backend->getPalette()->m_vars.smallRounding)
-                                     ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {10.F, 1.F}})
-                                     ->commence();
-    LIST_BACKGROUND->setGrow(true);
+    m_listBackground = CRectangleBuilder::begin()
+                           ->color([this] { return m_backend->getPalette()->m_colors.base; })
+                           ->borderColor([this] { return m_backend->getPalette()->m_colors.accent; })
+                           ->rounding(m_backend->getPalette()->m_vars.smallRounding)
+                           ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_PERCENT, {10.F, 1.F}})
+                           ->commence();
+    m_listBackground->setGrow(true);
 
     m_list = Hyprutils::Memory::makeUnique<CFileList>(m_backend, m_icons, m_mime);
     m_list->setMultiple(m_options.multiple);
     m_list->element()->setMargin(4);
-    LIST_BACKGROUND->addChild(m_list->element());
-    BODY->addChild(LIST_BACKGROUND);
+    m_listBackground->addChild(m_list->element());
+    BODY->addChild(m_listBackground);
     LAYOUT->addChild(BODY);
 
     m_selectionListener = m_list->m_events.selectionChanged.listen([this] { onSelectionChanged(); });
@@ -634,6 +641,10 @@ void CFilePicker::reveal(const std::filesystem::path& path) {
     }
 
     m_list->select(Hyprutils::Memory::sc<size_t>(std::distance(ENTRIES.begin(), ENTRY)));
+}
+
+void CFilePicker::setDropHighlight(bool highlight) {
+    m_listBackground->rebuild()->borderThickness(highlight ? DROP_BORDER : 0)->commence();
 }
 
 bool CFilePicker::onQuickSearchKey(const Input::SKeyboardKeyEvent& event) {
