@@ -18,6 +18,7 @@ namespace Hyprtoolkit {
     class IBackend;
     class IElement;
     class IWindow;
+    class IDragOffer;
     class CButtonElement;
     class CCheckboxElement;
     class CRowLayoutElement;
@@ -73,6 +74,9 @@ class CFilePicker {
     void                      onEnter();
     void                      onActivated(size_t index);
     void                      onSelectionChanged();
+
+    void                      onDrop(const SP<Hyprtoolkit::IDragOffer>& offer);
+    void                      reveal(const std::filesystem::path& path);
 
     bool                      onQuickSearchKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
     void                      showQuickSearch(std::optional<size_t> match);
