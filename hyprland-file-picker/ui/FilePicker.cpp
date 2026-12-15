@@ -4,6 +4,7 @@
 #include "../MimeDatabase.hpp"
 
 #include <hyprtoolkit/core/Backend.hpp>
+#include <hyprtoolkit/core/DragAndDrop.hpp>
 #include <hyprtoolkit/core/Timer.hpp>
 #include <hyprtoolkit/element/Button.hpp>
 #include <hyprtoolkit/element/Checkbox.hpp>
@@ -18,6 +19,7 @@
 
 #include <hyprutils/path/Path.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <format>
 
@@ -51,6 +53,15 @@ static bool isPlainText(const Input::SKeyboardKeyEvent& event) {
 
     const auto FIRST = Hyprutils::Memory::sc<unsigned char>(event.utf8.front());
     return FIRST >= 0x20 && FIRST != 0x7f;
+}
+
+static constexpr std::string_view URI_LIST_MIME = "text/uri-list";
+
+// only file drops are of use to us
+static bool acceptUriList(const SP<IDragOffer>& offer) {
+    const bool ACCEPTED = std::ranges::contains(offer->mimeTypes(), URI_LIST_MIME);
+    offer->accept(ACCEPTED ? std::optional<std::string>{URI_LIST_MIME} : std::nullopt);
+    return ACCEPTED;
 }
 
 static CDynamicSize fullSize() {
@@ -143,6 +154,11 @@ std::optional<SPickerResult> CFilePicker::run() {
 void CFilePicker::buildUI() {
     const auto BACKGROUND = CRectangleBuilder::begin()->color([this] { return m_backend->getPalette()->m_colors.background; })->size(fullSize())->commence();
     m_window->m_rootElement->addChild(BACKGROUND);
+
+    // nothing inside takes drops, so this covers the whole window
+    BACKGROUND->setReceivesDrops(true);
+    BACKGROUND->setDragEnter([](const SDragEvent& event) { acceptUriList(event.offer); });
+    BACKGROUND->setDrop([this](const SDragEvent& event) { onDrop(event.offer); });
 
     const auto LAYOUT = CColumnLayoutBuilder::begin()->size(fullSize())->gap(8)->commence();
     LAYOUT->setMargin(10);
@@ -577,6 +593,47 @@ void CFilePicker::onSelectionChanged() {
     }
 
     updateAccept();
+}
+
+void CFilePicker::onDrop(const SP<IDragOffer>& offer) {
+    // the offer has to stay alive while it's read
+    offer->receive(std::string{URI_LIST_MIME}, [this, offer](std::optional<std::string>&& list) {
+        if (!list)
+            return;
+
+        const auto PATHS = filePathsFromUriList(*list);
+        if (!PATHS.empty())
+            reveal(PATHS.front());
+    });
+}
+
+// opens the folder the path is in and selects it there
+void CFilePicker::reveal(const std::filesystem::path& path) {
+    const auto TARGET = normalizeDir(path);
+    if (!TARGET.has_relative_path()) {
+        navigate(TARGET);
+        return;
+    }
+
+    const auto DIR = TARGET.parent_path();
+    navigate(DIR);
+    if (m_dir != DIR)
+        return;
+
+    // asking for a hidden file means wanting to see it
+    const auto NAME  = TARGET.filename().string();
+    const auto FOUND = std::ranges::find(m_allEntries, NAME, &SFileEntry::name);
+    if (FOUND != m_allEntries.end() && FOUND->hidden)
+        setShowHidden(true);
+
+    const auto& ENTRIES = m_list->entries();
+    const auto  ENTRY   = std::ranges::find(ENTRIES, NAME, &SFileEntry::name);
+    if (ENTRY == ENTRIES.end()) {
+        setMessage(m_options.mode == PICKER_MODE_DIRECTORY ? std::format("{} isn't a folder", NAME) : std::format("{} doesn't match the current filter", NAME));
+        return;
+    }
+
+    m_list->select(Hyprutils::Memory::sc<size_t>(std::distance(ENTRIES.begin(), ENTRY)));
 }
 
 bool CFilePicker::onQuickSearchKey(const Input::SKeyboardKeyEvent& event) {
