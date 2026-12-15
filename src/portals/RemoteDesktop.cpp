@@ -1413,6 +1413,9 @@ void CRemoteDesktopPortal::takeOverKey(SSession* session, uint32_t keycode, int3
 }
 
 void CRemoteDesktopPortal::sendRawKey(SSession* session, uint32_t keycode, uint32_t state, uint32_t time) {
+    // Checked before takeOverKey(), which can drop the last held keysym but leaves its level applied.
+    const bool KEYSYMS_HELD = !session->keysymKeycodes.empty();
+
     if (state != 1) {
         if (!session->rawKeys.erase(keycode))
             return;
@@ -1427,7 +1430,7 @@ void CRemoteDesktopPortal::sendRawKey(SSession* session, uint32_t keycode, uint3
     // Drop a held keysym's synthetic level before the key lands, press or release, or it
     // would pick it up (e.g. Alt_L turning into Meta_L under Shift). A repeating key then
     // keeps the real state; otherwise the keysym's level is reapplied once the key is in.
-    if (!session->keysymKeycodes.empty())
+    if (KEYSYMS_HELD)
         sendModifiers(session->virtualKeyboard.get(), session->xkbState->get(), 0, XKB_LAYOUT_INVALID, 0);
 
     session->xkbState->key(keycode, state == 1);
