@@ -1119,7 +1119,7 @@ void CRemoteDesktopPortal::processEISEvents() {
                     eis_client_connect(client);
 
                     // Create a seat with the capabilities authorized for this session.
-                    const std::unique_ptr<struct eis_seat, SEISDeleter> newSeat{eis_client_new_seat(client, "kdeconnect-virtual-input")};
+                    const std::unique_ptr<struct eis_seat, SEISDeleter> newSeat{eis_client_new_seat(client, "hyprland")};
                     if (!newSeat) {
                         Debug::log(ERR, "[remotedesktop] failed to create EIS seat");
                         break;
