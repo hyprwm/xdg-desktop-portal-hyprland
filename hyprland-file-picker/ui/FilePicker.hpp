@@ -21,6 +21,7 @@ namespace Hyprtoolkit {
     class IDragOffer;
     class CButtonElement;
     class CCheckboxElement;
+    class CRectangleElement;
     class CRowLayoutElement;
     class CTextboxElement;
     class CTextElement;
@@ -77,6 +78,7 @@ class CFilePicker {
 
     void                      onDrop(const SP<Hyprtoolkit::IDragOffer>& offer);
     void                      reveal(const std::filesystem::path& path);
+    void                      setDropHighlight(bool highlight);
 
     bool                      onQuickSearchKey(const Hyprtoolkit::Input::SKeyboardKeyEvent& event);
     void                      showQuickSearch(std::optional<size_t> match);
@@ -110,6 +112,7 @@ class CFilePicker {
 
     SP<Hyprtoolkit::IWindow>               m_window;
     UP<CFileList>                          m_list;
+    SP<Hyprtoolkit::CRectangleElement>     m_listBackground;
     std::vector<UP<CListRow>>              m_placeRows;
     SP<Hyprtoolkit::CRowLayoutElement>     m_toolbar;
     SP<Hyprtoolkit::CButtonElement>        m_backButton;
